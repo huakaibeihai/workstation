@@ -17,6 +17,10 @@ from backend.app.services.embedding_provider import EmbeddingProvider
 from backend.app.services.siliconflow_embedding_provider import (
     SiliconFlowEmbeddingProvider,
 )
+from backend.app.services.deepseek_tool_calling_provider import (
+    DeepSeekToolCallingProvider,
+)
+from backend.app.services.tool_calling_provider import ToolCallingProvider
 
 bearer_scheme = HTTPBearer()
 
@@ -115,4 +119,25 @@ async def get_embedding_provider() -> AsyncGenerator[
             api_key=settings.SILICONFLOW_API_KEY,
             model=settings.SILICONFLOW_EMBEDDING_MODEL,
             dimensions=settings.SILICONFLOW_EMBEDDING_DIMENSIONS,
+        )
+
+
+async def get_tool_calling_provider() -> AsyncGenerator[
+    ToolCallingProvider,
+    None,
+]:
+    if not settings.DEEPSEEK_API_KEY:
+        raise AppError(
+            message="Tool calling provider is not configured.",
+            status_code=503,
+            code="tool_provider_unavailable",
+        )
+    async with httpx.AsyncClient(
+        base_url=settings.DEEPSEEK_BASE_URL,
+        timeout=settings.DEEPSEEK_TIMEOUT_SECONDS,
+    ) as client:
+        yield DeepSeekToolCallingProvider(
+            client=client,
+            api_key=settings.DEEPSEEK_API_KEY,
+            model=settings.DEEPSEEK_MODEL,
         )

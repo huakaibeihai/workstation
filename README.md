@@ -16,6 +16,7 @@ text file management，以及基礎 RAG pipeline。
 - Deterministic text chunking
 - SiliconFlow `Qwen/Qwen3-VL-Embedding-8B` embedding
 - Authenticated per-file semantic retrieval
+- Cross-file RAG answer、traceable citations 與 Conversation persistence
 - PostgreSQL `VECTOR(768)` 與 cosine HNSW index
 - Alembic schema migration
 - React + Vite demo frontend
@@ -135,6 +136,8 @@ Vite 在 local development 中會把 `/api` proxy 到
 - `POST /api/v1/files/{file_id}/chunks`
 - `POST /api/v1/files/{file_id}/embeddings`
 - `POST /api/v1/files/{file_id}/search`
+- `POST /api/v1/rag/ask`
+- `POST /api/v1/tools/ask`
 
 完整 request、response 與 error contract 請參考
 [`docs/API.md`](docs/API.md)。
@@ -212,10 +215,26 @@ python scripts/chat_client.py "Explain dependency injection."
 
 ## Current Limitations
 
-- Frontend 目前仍是 minimal chat demo，尚未聯通完整 authentication、history、
-  file upload 與 RAG citation workflow。
-- 現有 semantic search 仍是單文件 application-side ranking。
-- Cross-file RAG answer generation 與 traceable citations 尚未完成。
-- Docker Compose 目前只包含 PostgreSQL；backend 與 frontend containers
-  將在後續 portfolio closeout Feature 補齊。
+- Frontend 已聯通 registration/login、file processing、RAG citations 與
+  Conversation history，但尚未加入 incremental SSE rendering。
+- Legacy per-file search 仍使用 application-side ranking；`/rag/ask` 使用
+  PostgreSQL database-side cross-file ranking。
+- Docker runtime 尚未在目前 workstation 驗證，因為本機沒有 Docker。
 - 舊 SQLite development data 不會自動遷移至 PostgreSQL。
+
+## Tool Calling Demo
+
+登录后点击“运行 Tool Calling”。DeepSeek 会生成
+`list_user_files` function call，Backend 验证 arguments、执行当前 User
+范围内的只读查询，再把 `role="tool"` result 交给模型生成最终回答。
+
+## 完整 Docker Demo
+
+配置 `.env` 後執行：
+
+```powershell
+docker compose up --build
+```
+
+開啟 `http://127.0.0.1:8080`。Backend 會先執行 Alembic migration，Nginx
+負責 React static files 與 `/api` reverse proxy。
