@@ -1,0 +1,9 @@
+Database schema changes are managed with Alembic.
+
+Create a revision:
+
+    python -m alembic revision --autogenerate -m "description"
+
+Apply migrations:
+
+    python -m alembic upgrade head

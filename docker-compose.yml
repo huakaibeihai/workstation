@@ -1,0 +1,21 @@
+services:
+  db:
+    image: pgvector/pgvector:0.8.2-pg17-bookworm
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-enterprise_ai_workspace}
+      POSTGRES_USER: ${POSTGRES_USER:-enterprise_ai}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-enterprise_ai}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U ${POSTGRES_USER:-enterprise_ai} -d ${POSTGRES_DB:-enterprise_ai_workspace}
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres_data:
