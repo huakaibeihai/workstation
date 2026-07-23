@@ -62,6 +62,8 @@ Current routes:
   validation, and atomic embedding replacement
 - `file_search.py`: authenticated query embedding, compatibility checks, and
   application-side semantic ranking
+- `rag.py`: authenticated cross-file retrieval, grounded answer generation,
+  citations, and Conversation persistence
 
 Each route module owns an `APIRouter`. `create_app()` attaches those routers to
 the FastAPI application with `app.include_router(...)`.
@@ -107,6 +109,9 @@ Current schemas:
 - `FileSearchRequest`
 - `FileSearchItem`
 - `FileSearchResponse`
+- `RagAskRequest`
+- `RagCitation`
+- `RagAskResponse`
 
 Schemas use Pydantic validation so route handlers receive already-validated
 data.
@@ -352,9 +357,21 @@ vectors. `rank_candidates(...)` orders by
 `score DESC, chunk_index ASC, chunk_id ASC` and applies bounded `top_k`.
 Retrieval is read-only: it performs no database writes or commit.
 
-The current endpoint still loads every vector for one selected file and has
-approximately `O(n * dimensions)` cost. Database-side cross-file retrieval,
-citations, and answer generation remain later Feature boundaries.
+The legacy per-file endpoint still loads one file's vectors and ranks them in
+Python. `POST /api/v1/rag/ask` adds the portfolio path: it validates owned
+embedding availability before spending Provider calls, embeds the query,
+retrieves compatible chunks across all files owned by the current User, builds
+a numbered-source prompt, calls `ChatProvider`, returns stable citations, and
+persists the User/Assistant message pair.
+
+PostgreSQL retrieval uses pgvector's cosine-distance `<=>` operator with a
+typed `VECTOR(768)` bind parameter so the HNSW index remains usable. SQLite
+tests use the same cosine rules through an application-side fallback.
+
+Provider work completes before history mutation. A failed embedding request,
+retrieval, Chat Provider response, or invalid answer therefore creates no
+Conversation. Successful persistence creates or validates one owned
+Conversation and writes both Messages in one transaction.
 
 Runtime schema ownership belongs to Alembic. `backend/app/main.py` does not run
 DDL during startup. `backend/alembic/versions/` contains the ordered schema
@@ -417,15 +434,31 @@ frontend/
 
 Current responsibilities:
 
-- `src/App.jsx`: owns the page-level chat state and submit flow.
-- `src/components/ChatForm.jsx`: renders the controlled message input and
-  submit action.
-- `src/components/ChatResult.jsx`: renders empty, loading, error, and success
-  states.
-- `src/api/chat.js`: owns the `POST /api/v1/chat` request, timeout, error
-  parsing, and response validation.
+- `src/App.jsx`: owns auth state, file-processing status, RAG questions,
+  citations, and Conversation history selection.
+- `src/api/workspace.js`: owns authenticated API requests, timeout handling,
+  multipart upload, structured errors, and the complete Demo data flow.
 - `src/styles.css`: provides the responsive presentation layer.
+
+The UI stores only the access token in `localStorage`; Provider secrets remain
+backend-only. Upload processing calls the existing endpoints in order:
+upload -> chunks -> embeddings.
 
 In local development, `vite.config.js` proxies `/api` to the FastAPI server at
 `http://127.0.0.1:8000`. The React components therefore depend on the backend
 API contract rather than on DeepSeek-specific details or secrets.
+
+## Container Architecture
+
+```text
+Browser :8080
+  -> Nginx / React
+  -> /api reverse proxy
+  -> FastAPI :8000
+  -> PostgreSQL + pgvector :5432
+```
+
+The backend container runs `alembic upgrade head` before starting Uvicorn.
+Compose waits for PostgreSQL health before backend startup and for backend
+health before frontend startup. PostgreSQL and uploaded files use separate
+named volumes.

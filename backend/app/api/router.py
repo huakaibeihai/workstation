@@ -17,6 +17,7 @@ from backend.app.api.routes.file_embeddings import (
 from backend.app.api.routes.file_search import (
     router as file_search_router,
 )
+from backend.app.api.routes.rag import router as rag_router
 
 api_router = APIRouter()
 
@@ -30,6 +31,7 @@ api_router.include_router(files_router)
 api_router.include_router(file_chunks_router)
 api_router.include_router(file_embeddings_router)
 api_router.include_router(file_search_router)
+api_router.include_router(rag_router)
 
 
 if settings.ENABLE_DEBUG_ROUTES:

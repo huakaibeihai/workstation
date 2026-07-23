@@ -716,3 +716,57 @@ Custom application errors use the following response shape:
   }
 }
 ```
+# POST /api/v1/rag/ask
+
+Performs authenticated cross-file RAG, generates a grounded answer, returns
+traceable citations, and persists the User/Assistant messages.
+
+Request:
+
+```json
+{
+  "query": "What is the refund window?",
+  "top_k": 5,
+  "conversation_id": null
+}
+```
+
+`conversation_id` is optional. When omitted, the route creates a new
+Conversation. When supplied, it must belong to the authenticated User.
+
+Response `200 OK`:
+
+```json
+{
+  "conversation_id": 12,
+  "answer": "Refunds are available within 30 days [1].",
+  "citations": [
+    {
+      "citation_id": 1,
+      "file_id": 4,
+      "filename": "refund-policy.txt",
+      "chunk_id": 18,
+      "chunk_index": 0,
+      "content": "Refunds are available within 30 days.",
+      "score": 0.98
+    }
+  ]
+}
+```
+
+Stable errors include:
+
+- `404 conversation_not_found`
+- `409 rag_embeddings_missing`
+- `409 rag_embeddings_incompatible`
+- `500 rag_context_load_error`
+- `500 rag_retrieval_error`
+- `500 rag_embeddings_invalid`
+- `500 rag_conversation_persistence_error`
+- `502 embedding_provider_error`
+- `502 embedding_provider_invalid_response`
+- `502 chat_provider_error`
+- `502 chat_provider_invalid_response`
+
+The route checks local embedding availability and Conversation ownership before
+calling paid Providers. Provider failures do not persist partial history.
