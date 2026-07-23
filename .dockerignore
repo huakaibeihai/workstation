@@ -1,0 +1,12 @@
+.git
+.codex
+.env
+.venv
+__pycache__
+*.pyc
+*.db
+.pytest_cache
+frontend/node_modules
+frontend/dist
+uploads
+docs/review-session-*.md
