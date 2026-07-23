@@ -64,6 +64,9 @@ input { padding: 12px 13px; }
 .file-row strong, .conversation-row strong { overflow: hidden; font-size: .84rem; text-overflow: ellipsis; white-space: nowrap; }
 .file-row span, .conversation-row span { color: #8490a3; font-size: .7rem; }
 .conversation-row:hover, .conversation-row.selected { background: #edf4ff; }
+.tool-demo { padding: 14px 20px; border-top: 1px solid #e5eaf2; }
+.tool-demo .ghost { width: 100%; }
+.tool-demo p { margin: 10px 0 0; color: #58657a; font-size: .78rem; line-height: 1.5; }
 
 .chat-panel { display: flex; min-width: 0; overflow: hidden; flex-direction: column; }
 .conversation-chip { padding: 7px 10px; border-radius: 999px; color: #53627b; background: #eef2f7; font-size: .72rem; }

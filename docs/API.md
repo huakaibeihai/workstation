@@ -770,3 +770,32 @@ Stable errors include:
 
 The route checks local embedding availability and Conversation ownership before
 calling paid Providers. Provider failures do not persist partial history.
+
+## POST /api/v1/tools/ask
+
+Runs the minimal authenticated Tool Calling loop.
+
+```json
+{
+  "message": "List my uploaded files."
+}
+```
+
+The only registered tool is the read-only `list_user_files`. The backend
+validates the model-generated name and empty arguments before executing it.
+
+```json
+{
+  "answer": "You currently have one uploaded file.",
+  "tool": {
+    "name": "list_user_files",
+    "result": [
+      {
+        "id": 4,
+        "filename": "policy.txt",
+        "size_bytes": 1200
+      }
+    ]
+  }
+}
+```

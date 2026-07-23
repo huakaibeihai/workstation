@@ -1,8 +1,7 @@
 # 配置與部署
 
-目前 repository 提供啟用 pgvector 的 PostgreSQL Docker Compose service。
-FastAPI backend 與 React frontend 暫時以 local process 執行；完整 application
-containers 將在後續 Feature 補齊。
+目前 repository 提供完整 local Demo Compose stack：PostgreSQL/pgvector、
+FastAPI backend，以及由 Nginx 提供的 React frontend。
 
 ## 環境需求
 
@@ -118,7 +117,9 @@ npm run build
 ## 目前部署邊界
 
 - PostgreSQL 已 containerized。
-- Backend 與 frontend containers 尚未加入。
+- Backend 與 frontend 已 containerized。
+- Backend startup 會先執行 `alembic upgrade head`。
+- Nginx 會把 `/api` reverse proxy 到 FastAPI。
 - 舊 SQLite development data 不會自動匯入。
 - Automated tests 使用 isolated SQLite 與 offline provider fakes。
 - Public deployment 還需要 HTTPS、reverse proxy、CORS policy、secret

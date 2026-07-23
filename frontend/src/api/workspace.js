@@ -130,3 +130,13 @@ export function listConversations(token) {
 export function loadConversation(token, conversationId) {
   return request(`/conversations/${conversationId}`, { token });
 }
+
+export function askFileTool(token) {
+  return request("/tools/ask", {
+    token,
+    method: "POST",
+    body: {
+      message: "请使用工具列出我当前上传的文件，并简要总结数量。",
+    },
+  });
+}

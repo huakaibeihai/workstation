@@ -64,6 +64,7 @@ Current routes:
   application-side semantic ranking
 - `rag.py`: authenticated cross-file retrieval, grounded answer generation,
   citations, and Conversation persistence
+- `tools.py`: bounded model -> tool -> execution -> final-answer loop
 
 Each route module owns an `APIRouter`. `create_app()` attaches those routers to
 the FastAPI application with `app.include_router(...)`.
@@ -462,3 +463,12 @@ The backend container runs `alembic upgrade head` before starting Uvicorn.
 Compose waits for PostgreSQL health before backend startup and for backend
 health before frontend startup. PostgreSQL and uploaded files use separate
 named volumes.
+
+## Tool Calling Boundary
+
+`DeepSeekToolCallingProvider` owns the two upstream Chat Completion requests.
+The route owns authorization and tool execution. The first response must
+contain one `list_user_files` call with valid empty JSON arguments. The route
+executes an ownership-scoped read-only query and returns its JSON as a
+`role="tool"` message for the second request. No Agent state machine, dynamic
+tool loading, mutation tool, MCP, or recursive loop is included.

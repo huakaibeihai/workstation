@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import {
   askRag,
+  askFileTool,
   chunkFile,
   embedFile,
   listConversations,
@@ -24,6 +25,7 @@ export default function App() {
   const [messages, setMessages] = useState([]);
   const [question, setQuestion] = useState("");
   const [citations, setCitations] = useState([]);
+  const [toolAnswer, setToolAnswer] = useState("");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -116,6 +118,22 @@ export default function App() {
     }
   }
 
+  async function handleToolDemo() {
+    setBusy(true);
+    setError("");
+    setStatus("模型正在选择并执行 list_user_files tool…");
+    try {
+      const result = await askFileTool(token);
+      setToolAnswer(result.answer);
+      setStatus(`Tool Calling 完成：${result.tool.name}`);
+    } catch (requestError) {
+      setError(requestError.message);
+      setStatus("");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function selectConversation(id) {
     setBusy(true);
     setError("");
@@ -140,6 +158,7 @@ export default function App() {
     setMessages([]);
     setConversationId(null);
     setCitations([]);
+    setToolAnswer("");
     setStatus("");
     setError("");
   }
@@ -191,6 +210,10 @@ export default function App() {
             <div className="panel-title"><div><span>STEP 1</span><h2>知识文件</h2></div><label className={`upload-button ${busy ? "disabled" : ""}`}>上传 .txt<input type="file" accept=".txt,text/plain" disabled={busy} onChange={handleUpload} /></label></div>
             <div className="list">
               {files.length === 0 ? <p className="empty">尚未上传文件。</p> : files.map((file) => <div className="file-row" key={file.id}><strong>{file.original_filename}</strong><span>{Math.ceil(file.size_bytes / 1024)} KB · 已入库</span></div>)}
+            </div>
+            <div className="tool-demo">
+              <button className="ghost" disabled={busy} onClick={handleToolDemo}>运行 Tool Calling</button>
+              {toolAnswer && <p>{toolAnswer}</p>}
             </div>
           </div>
 
