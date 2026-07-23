@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+pydantic-settings
+bcrypt
+python-jose[cryptography]
+sqlalchemy
+alembic
+pgvector
+psycopg[binary]
+httpx
+python-multipart
