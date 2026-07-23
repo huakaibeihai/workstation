@@ -1,95 +1,104 @@
-# Database Design
+# Database 設計
 
-The portfolio runtime uses PostgreSQL 17 with the pgvector extension.
-SQLAlchemy remains the ORM and Alembic is the only runtime schema-management
-path. SQLite is retained as an isolated test adapter.
+作品集 runtime 使用 PostgreSQL 17 與 pgvector extension。SQLAlchemy
+負責 ORM mapping，Alembic 是唯一的 runtime schema management 入口。
+SQLite 只保留為 isolated test adapter。
 
-## Configuration
+## Database Configuration
 
-The application reads one SQLAlchemy URL:
+Application 讀取標準 SQLAlchemy URL：
 
 ```text
 DATABASE_URL=postgresql+psycopg://enterprise_ai:enterprise_ai@localhost:5432/enterprise_ai_workspace
 ```
 
-`backend/app/core/database.py` creates SQLite engines with
-`check_same_thread=False`; PostgreSQL engines use driver defaults. This keeps a
-single Session and ORM architecture across both dialects without sending
-SQLite-only arguments to psycopg.
+`backend/app/core/database.py` 只在 SQLite URL 中加入
+`check_same_thread=False`。PostgreSQL 使用 psycopg driver defaults，避免將
+SQLite-only arguments 傳給 PostgreSQL driver。
 
 ## Schema Lifecycle
 
-Application startup does not create or modify tables. Apply the committed
-schema before starting FastAPI:
+Application startup 不會建立或修改 tables。啟動 FastAPI 前必須執行：
 
-```bash
+```powershell
 python -m alembic upgrade head
 ```
 
-The initial revision creates `users`, `conversations`, `messages`,
-`stored_files`, `document_chunks`, and `chunk_embeddings`. On PostgreSQL the
-revision also enables the `vector` extension and creates the cosine HNSW index.
-`Base.metadata.create_all()` is limited to explicitly isolated SQLite tests;
-it is not a migration tool.
+Initial migration 建立：
+
+- `users`
+- `conversations`
+- `messages`
+- `stored_files`
+- `document_chunks`
+- `chunk_embeddings`
+
+PostgreSQL migration 同時啟用 `vector` extension 並建立 cosine HNSW index。
+`Base.metadata.create_all()` 只允許在明確隔離的 SQLite tests 中使用，不能
+代替 schema migration。
 
 ## Vector Storage
 
-`ChunkEmbedding.embedding` is dialect-aware:
+`ChunkEmbedding.embedding` 使用 dialect-aware column type：
 
-- PostgreSQL: `VECTOR(768)`
-- SQLite tests: `JSON`
+- PostgreSQL：`VECTOR(768)`
+- SQLite tests：`JSON`
 
-The PostgreSQL dimension is fixed to the current
-`Qwen/Qwen3-VL-Embedding-8B` output contract. Configuration rejects a
-PostgreSQL runtime whose `SILICONFLOW_EMBEDDING_DIMENSIONS` is not `768`.
+PostgreSQL dimension 固定為目前
+`Qwen/Qwen3-VL-Embedding-8B` 的 output contract。當 `DATABASE_URL`
+是 PostgreSQL 時，configuration 會拒絕不是 `768` 的
+`SILICONFLOW_EMBEDDING_DIMENSIONS`。
 
-The index is:
+Vector index：
 
 ```text
 ix_chunk_embeddings_embedding_hnsw
 USING hnsw (embedding vector_cosine_ops)
 ```
 
-This Feature establishes indexed storage. Existing per-file retrieval still
-uses its application-side implementation; database-side cross-file retrieval
-is the next independent Feature.
+此 Feature 已建立 production vector storage 與 index foundation。現有
+per-file retrieval 仍使用 application-side ranking；database-side
+cross-file retrieval 是下一個獨立 Feature。
 
-## Ownership and Relationships
+## Ownership 與 Relationships
 
 ```text
 User 1 -> N Conversation 1 -> N Message
 User 1 -> N StoredFile 1 -> N DocumentChunk 1 -> 1 ChunkEmbedding
 ```
 
-Ownership continues to come from the authenticated JWT subject and scoped SQL
-queries. Foreign Keys protect referential integrity but do not replace
-authorization.
+Resource ownership 來自 authenticated JWT subject 與 scoped SQL queries。
+Foreign Keys 保護 referential integrity，但不能取代 authorization。
 
 ## Request Sessions
 
-`get_db()` creates one SQLAlchemy Session per request and closes it in a
-`finally` block. Business routes own their transaction boundaries and roll
-back failed database operations. Moving to PostgreSQL does not change these
-existing rules.
+`get_db()` 為每個 request 建立一個 SQLAlchemy Session，並在 `finally`
+中關閉。Business routes 管理自己的 transaction boundaries；database
+operation 失敗時必須 `rollback()`。
+
+切換至 PostgreSQL 不會改變既有 Session 與 transaction 規則。
 
 ## Test Isolation
 
-Tests create a new in-memory SQLite database with `StaticPool`, explicitly
-create metadata before each `TestClient`, override `get_db()`, and drop the
-schema afterward. Migration tests additionally:
+API tests 使用 `StaticPool` 建立新的 in-memory SQLite database：
 
-- upgrade a temporary SQLite file to `head`
-- verify `alembic check`
-- downgrade to `base`
-- compile PostgreSQL migration SQL and verify pgvector DDL
+1. 在建立 `TestClient` 前明確建立 metadata。
+2. 使用 FastAPI `dependency_overrides` 替換 `get_db()`。
+3. Test 結束後 drop schema 並 dispose Engine。
 
-No automated test requires a local PostgreSQL service or paid AI API.
+Migration tests 還會：
+
+- 將 temporary SQLite database upgrade 到 `head`
+- 執行 `alembic check`
+- downgrade 到 `base`
+- compile PostgreSQL migration SQL 並驗證 pgvector DDL
+
+Automated tests 不需要 local PostgreSQL，也不會呼叫付費 AI API。
 
 ## Current Limitations
 
-- Existing SQLite development data is not migrated; PostgreSQL starts fresh.
-- Live PostgreSQL migration execution requires Docker or another reachable
-  PostgreSQL server.
-- The current migration is an initial portfolio schema, not a legacy data
-  conversion.
-- Application-side per-file ranking remains until the cross-file RAG Feature.
+- 舊 SQLite development data 不會遷移；PostgreSQL 使用 fresh database。
+- Live PostgreSQL migration 需要 Docker 或另一個 reachable PostgreSQL。
+- Current migration 是 initial portfolio schema，不包含 legacy data
+  conversion。
+- Per-file application-side ranking 將保留到 cross-file RAG Feature。

@@ -1,24 +1,24 @@
-# Configuration and Deployment
+# 配置與部署
 
-This repository currently provides a pgvector-enabled PostgreSQL Compose
-service. The FastAPI backend and React frontend run locally until the final
-application-container Feature is completed.
+目前 repository 提供啟用 pgvector 的 PostgreSQL Docker Compose service。
+FastAPI backend 與 React frontend 暫時以 local process 執行；完整 application
+containers 將在後續 Feature 補齊。
 
-## Prerequisites
+## 環境需求
 
 - Python 3.12+
 - Node.js 20+
-- Docker with Compose support
+- Docker 與 Docker Compose
 
-## Environment Configuration
+## Environment Variables
 
-Create the local environment file:
+建立 local environment file：
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Required production-facing values:
+必須替換的 production-facing values：
 
 ```text
 JWT_SECRET_KEY=<strong-random-secret>
@@ -26,7 +26,7 @@ DEEPSEEK_API_KEY=<deepseek-api-key>
 SILICONFLOW_API_KEY=<siliconflow-api-key>
 ```
 
-Database defaults:
+Database 預設配置：
 
 ```text
 POSTGRES_DB=enterprise_ai_workspace
@@ -35,41 +35,59 @@ POSTGRES_PASSWORD=enterprise_ai
 DATABASE_URL=postgresql+psycopg://enterprise_ai:enterprise_ai@localhost:5432/enterprise_ai_workspace
 ```
 
-Change the example database password before any public deployment. Never
-commit the generated `.env` file.
+公開部署前必須替換範例 database password。真實 `.env` 已被 `.gitignore`
+排除，不得提交 API keys、JWT secret 或 production credentials。
 
-## PostgreSQL
-
-Start PostgreSQL with pgvector:
+## 啟動 PostgreSQL
 
 ```powershell
 docker compose up -d db
-```
-
-Check service health:
-
-```powershell
 docker compose ps
 ```
 
-Apply the schema:
+Compose service 使用 `pgvector/pgvector:0.8.2-pg17-bookworm`，並透過
+`pg_isready` 執行 health check。
+
+停止 service：
+
+```powershell
+docker compose down
+```
+
+若要連同 local database volume 一起刪除：
+
+```powershell
+docker compose down --volumes
+```
+
+最後一個命令會永久刪除 local PostgreSQL data，執行前必須確認資料不再需要。
+
+## 執行 Database Migration
+
+Application startup 不會建立或修改 tables。啟動 backend 前執行：
 
 ```powershell
 python -m alembic upgrade head
 python -m alembic current
 ```
 
-## Backend
+檢查 ORM metadata 與 migration 是否一致：
+
+```powershell
+python -m alembic check
+```
+
+## 啟動 Backend
 
 ```powershell
 python -m pip install -r backend/requirements.txt
 python -m uvicorn backend.main:app --reload
 ```
 
-The API is available at `http://127.0.0.1:8000`; OpenAPI documentation is at
-`http://127.0.0.1:8000/docs`.
+- API：`http://127.0.0.1:8000`
+- OpenAPI：`http://127.0.0.1:8000/docs`
 
-## Frontend
+## 啟動 Frontend
 
 ```powershell
 Set-Location frontend
@@ -77,20 +95,31 @@ npm install
 npm run dev
 ```
 
-The Vite development server uses `http://127.0.0.1:5173` and proxies `/api`
-requests to the backend.
+Vite development server 使用 `http://127.0.0.1:5173`，並把 `/api` proxy
+到 FastAPI backend。
 
-## Verification
+## 驗證
+
+Backend：
 
 ```powershell
+python -m compileall -q backend
 python -m pytest -q
+```
+
+Frontend：
+
+```powershell
 Set-Location frontend
+npm ci
 npm run build
 ```
 
-## Current Deployment Boundary
+## 目前部署邊界
 
-- PostgreSQL is containerized.
-- Backend and frontend containers are not included yet.
-- Existing SQLite development data is intentionally not imported.
-- Automated tests use isolated SQLite databases and offline provider fakes.
+- PostgreSQL 已 containerized。
+- Backend 與 frontend containers 尚未加入。
+- 舊 SQLite development data 不會自動匯入。
+- Automated tests 使用 isolated SQLite 與 offline provider fakes。
+- Public deployment 還需要 HTTPS、reverse proxy、CORS policy、secret
+  management 與 persistent upload storage。
